@@ -1,0 +1,52 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables
+.env
+
+# Databases
+*.db
+*.sqlite3
+
+# Pickle files
+*.pkl
+
+# Logs
+logs/
+*.log
+
+# ChromaDB
+data/chroma_db/
+
+# VS Code
+.vscode/
+
+# Pytest
+.pytest_cache/
+
+# Mypy
+.mypy_cache/
+
+# Coverage
+.coverage
+htmlcov/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+
+# Generated experiment outputs
+logs/
+reports/trusttrace_report_*.html
+reports/experiment_report*.html
+
+venv/
+.venv/
