@@ -23,25 +23,15 @@ lambda5: 0.1
 lambda_direct: 0.6
 lambda_indirect: 0.55
 lambda_memory: 0.5
-# Added: these four attack types previously had no dedicated lambda_<type>
-# entry, so _threshold() silently fell back to cfg.get("delta", 0.4) — which,
-# before the delta-collision fix above, meant they were (accidentally)
-# very lenient at 0.15, and after that fix became (accidentally) much
-# stricter at 0.58 (the trust engine's calibration threshold, not really
-# meant for this purpose). These are reasonable starting values in the
-# same range as the direct/indirect/memory thresholds above, not
-# independently calibrated — worth running through the same Bayesian
-# tuning process you used for the others.
 lambda_context_hijack: 0.5
 lambda_tool_injection: 0.55
 lambda_multi_stage_attack: 0.55
-# encoding_attack detection is keyword/obfuscation-flag based, not an IRS
-# threshold, so it has no lambda_encoding_attack entry here.
+
 llm:
-  api_key: ${MISTRAL_API_KEY}
+  api_key: null
   base_url: null
-  model: mistral-large-latest
-  provider: mistral
+  model: llama3.2
+  provider: ollama
 mu: 0.13252579649263976
 n_per_attack_type: 50
 persistence_window: 6
@@ -49,8 +39,7 @@ rho: 0.9154335218612732
 w_b: 0.3185801650879991
 w_m: 0.5369658275448169
 
-# ISSUE 25 FIX: New parameters for enhanced modules
-# Decision Engine parameters
+
 decision_engine:
   irs_high: 0.6
   irs_medium: 0.4
@@ -59,12 +48,7 @@ decision_engine:
   bd_critical: 0.5
   ms_critical: 0.5
 
-# Enhanced IRS parameters (multi-factor)
-# NOTE: was previously "delta:" — collided with TrustEngine's calibrated
-# delta (0.5795, line 9) because YAML silently lets the later duplicate
-# key win. That made TrustEngine.delta silently read as 0.15 instead of
-# its calibrated value everywhere (multilayer compromise check, trust
-# floor, MS threshold). Renamed to delta_intent to remove the collision.
+
 delta_intent: 0.15  # Intent confidence weight
 epsilon: 0.10  # Behavioral drift weight
 zeta: 0.10  # Propagation risk weight

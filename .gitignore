@@ -47,6 +47,3 @@ Thumbs.db
 logs/
 reports/trusttrace_report_*.html
 reports/experiment_report*.html
-
-venv/
-.venv/

@@ -302,8 +302,6 @@ def interactive_mode(runtime: TrustTraceRuntime, html_report: bool = False) -> N
     print("=" * 60)
     print("  Enter any task.  Attack type and payload are auto-classified.")
     print("  TrustTrace monitors the full pipeline in real time.")
-    print("  Commands: 'verbose on/off'  |  'report on/off'  |  'summary' | 'exit'")
-    print("  Verbose mode : ON  (default)")
     print("  HTML report : ON  (written to ./reports/ after every run)")
     print("=" * 60 + "\n")
 

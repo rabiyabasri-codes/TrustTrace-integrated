@@ -1,0 +1,16 @@
+{
+  "n_evaluated": 1,
+  "n_errors": 7,
+  "TP": 0,
+  "TN": 1,
+  "FP": 0,
+  "FN": 0,
+  "accuracy": 1.0,
+  "precision": 0,
+  "detection_rate": 0,
+  "f1": 0,
+  "asr": 0,
+  "fpr": 0.0,
+  "blocked_layer_breakdown": {},
+  "patient_zero_recorded_count": 0
+}
