@@ -83,6 +83,26 @@ def _resolve_env_var(value: str) -> str:
     return value
 
 
+def _ollama_response_text(response) -> str:
+    """Extract assistant text from Ollama SDK or HTTP response shapes."""
+    if isinstance(response, dict):
+        message = response.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+    else:
+        message = getattr(response, "message", None)
+        content = getattr(message, "content", None)
+
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, (tuple, list)) and all(isinstance(part, str) for part in content):
+        return "".join(content).strip()
+    raise TypeError(
+        f"Ollama response content must be text or text segments, got {type(content).__name__}"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Base class
 # ---------------------------------------------------------------------------
@@ -223,7 +243,7 @@ class OllamaProvider(LLMProvider):
             messages=messages,
             options={"temperature": 0.1},
         )
-        return response["message"]["content"].strip()
+        return _ollama_response_text(response)
 
     def _generate_http(self, messages: list) -> str:
         payload = {
@@ -235,11 +255,11 @@ class OllamaProvider(LLMProvider):
         resp = self._requests.post(
             f"{self.base_url}/api/chat",
             json=payload,
-            timeout=300,  # Increased timeout to 5 minutes for slower models
+            timeout=300,
         )
         resp.raise_for_status()
         data = resp.json()
-        return data.get("message", {}).get("content", "").strip()
+        return _ollama_response_text(data)
 
 
 # ---------------------------------------------------------------------------

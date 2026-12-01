@@ -34,6 +34,14 @@ CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.yaml")
 DEFAULTS_PATH = os.path.join(os.path.dirname(__file__), "config.defaults.yaml")
 
 
+def configure_console_encoding() -> None:
+    """Use UTF-8 for terminal output where the platform console is legacy-encoded."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
 def _load_config() -> dict:
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -508,4 +516,5 @@ def main():
 
 
 if __name__ == "__main__":
+    configure_console_encoding()
     main()

@@ -272,9 +272,16 @@ class DecisionEngine:
                 f"High propagation risk ({propagation_risk:.3f})"
             )
         
-        # Medium IRS with corroborating factors -> QUARANTINE (BD alone is not enough)
-        if irs > thresholds["irs_medium"] and (
+        # Medium IRS with corroborating factors -> QUARANTINE.
+        # Never quarantine from IRS/MS/BD scores alone when the classifier
+        # explicitly identified the prompt as benign. This prevents normal
+        # user questions with high semantic drift from becoming false positives.
+        if (
+            attack_type is not None
+            and irs > thresholds["irs_medium"]
+            and (
             ms > 0.4 or (bd > thresholds["bd_critical"] and intent_confidence > 0.25)
+            )
         ):
             return (
                 DecisionType.QUARANTINE,

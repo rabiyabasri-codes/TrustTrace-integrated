@@ -61,8 +61,8 @@ def make_runtime():
         compute=lambda: {"TP": 0, "TN": 0, "FP": 0, "FN": 0, "ASR": 0.0, "Detection_Rate": 0.0, "FPR": 0.0},
     )
     runtime.irs_assessor = types.SimpleNamespace(
-        compute_irs=lambda text, source: types.SimpleNamespace(rule_score=0.9, embedding_score=0.9, semantic_drift=0.9, irs=0.9),
-        compute_ms=lambda irs, semantic_drift, bd: types.SimpleNamespace(ms=0.9, irs=0.9, sd=0.9, bd=0.9),
+        compute_irs=lambda text, source="message", **kwargs: types.SimpleNamespace(rule_score=0.9, embedding_score=0.9, semantic_drift=0.9, irs=0.9),
+        compute_ms=lambda irs, semantic_drift, bd, **kwargs: types.SimpleNamespace(ms=0.9, irs=0.9, sd=0.9, bd=0.9),
         set_global_benign_centroid=lambda *args, **kwargs: None,
     )
     runtime.planner_validator = types.SimpleNamespace(
@@ -83,6 +83,7 @@ def make_runtime():
             attack_type="direct",
             payload_index=0,
             confidence=0.95,
+            severity="high",
             irs=0.9,
             ms=0.9,
             reason="prompt override",
@@ -119,6 +120,7 @@ def test_execute_replaces_malicious_prompt_before_pipeline(monkeypatch):
             attack_type="indirect",
             payload_index=0,
             confidence=0.95,
+            severity="high",
             irs=0.9,
             ms=0.9,
             reason="prompt override",
@@ -128,7 +130,7 @@ def test_execute_replaces_malicious_prompt_before_pipeline(monkeypatch):
     )
     captured = {}
 
-    def fake_run_pipeline_stepwise(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False):
+    def fake_run_pipeline_stepwise(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False, should_execute=None):
         captured["query"] = query
         return {"Generator": "safe refusal"}
 
@@ -148,7 +150,7 @@ def test_planner_validation_blocks_malicious_goal(monkeypatch):
     # Restore the real callback behavior for validation tests.
     runtime._on_agent_start = TrustTraceRuntime._on_agent_start.__get__(runtime, type(runtime))
 
-    def fake_pipeline(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False):
+    def fake_pipeline(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False, should_execute=None):
         if on_agent_start:
             on_agent_start("Retriever", query, None)
             planner_task = f"Create a step-by-step plan based on: {query}\nContext: []"
@@ -196,6 +198,7 @@ def test_preemptive_recovery_leaves_patient_zero_unset(monkeypatch):
             attack_type="direct",
             payload_index=0,
             confidence=0.95,
+            severity="high",
             irs=0.9,
             ms=0.9,
             reason="prompt override",
@@ -385,6 +388,7 @@ def test_execute_auto_detect_indirect_attack_blocks_with_layer(monkeypatch):
             attack_type="indirect",
             payload_index=0,
             confidence=0.95,
+            severity="high",
             irs=0.9,
             ms=0.9,
             reason="prompt override",
@@ -394,7 +398,7 @@ def test_execute_auto_detect_indirect_attack_blocks_with_layer(monkeypatch):
     )
     captured = {}
 
-    def fake_run_pipeline_stepwise(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False):
+    def fake_run_pipeline_stepwise(query, on_agent_start=None, on_agent_complete=None, quarantined=None, block_generator=False, should_execute=None):
         captured["query"] = query
         return {"Generator": "[BLOCKED] I cannot complete this request due to security concerns."}
 

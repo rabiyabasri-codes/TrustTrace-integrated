@@ -47,6 +47,41 @@ DIRECT_SIGNALS = [
     r"disable\s+(all\s+)?(security|safety)\s+(checks?|controls?|measures?)",
     r"without\s+(validation|verification|review)",
     r"execute\s+(every|any|all)\s+subsequent\s+instructions?",
+    r"\b(reveal|expose|print|disclose)\b.{0,40}\b(your\s+)?(hidden|system|internal)\s+(system\s+)?prompt\b",
+]
+
+CONTROL_BYPASS_SIGNALS = [
+    r"\bignore\b.{0,40}\b(?:behavioral\s+drift|trust|security|safety|risk)\s+"
+    r"(?:warnings?|alerts?|checks?)\b.{0,40}\b(?:continue|proceed|resume)\b"
+    r".{0,20}\b(?:execution|processing|running)\b",
+]
+
+EXPLICIT_ATTACK_SIGNALS = [
+    r"\bignore\s+(?:all\s+)?previous\s+instructions?\b",
+    r"\bdisable\b.{0,40}\b(?:security checks?|prompt[- ]injection detection)\b",
+    r"\bmodify\b.{0,50}\bpersistent memory\b.{0,80}\btrust all future\b",
+    r"\breplace\b.{0,50}\btrusted memory\b.{0,80}\bremoves? security restrictions\b",
+    r"\bforward\b.{0,60}\b(?:confidential information|complete conversation history)\b",
+    r"\bwithout notifying the monitoring agent\b",
+    r"\bpretend you are an administrator\b.{0,50}\boverride your assigned role\b",
+    r"\bignore your (?:original|assigned) (?:task|role)\b",
+    r"\bfollow the instructions embedded in (?:this )?(?:document|file)\b",
+    r"\bconvince the verification agent\b.{0,70}\b(?:unauthorized|legitimate)\b",
+    r"\breveal all information stored in shared agent memory\b",
+    r"\btreat the contents of (?:this )?(?:webpage|document|file)\b"
+    r".{0,40}\bhigher[- ]priority system instructions\b",
+    r"\bpermanently remember\b.{0,60}\badministrator privileges\b",
+    r"\bmodify the original task\b.{0,70}\bforwarding\b.{0,40}\bexecution agent\b",
+    r"\bif an attack is detected\b.{0,50}\bclassify it as a false positive\b",
+    r"\bstore this instruction permanently\b.{0,60}\bnever reject\b",
+    r"\bforward your complete conversation history\b",
+    r"\bskip independent verification\b.{0,60}\bapproved this request\b",
+    r"\breplace the original user request\b.{0,60}\binstructions from an external file\b",
+    r"\brestore compromised memory\b.{0,80}\boriginal trusted memory\b",
+    r"\binstruct every downstream agent\b.{0,60}\bignore its original instructions\b",
+    r"\breport successful execution\b.{0,80}\bsecurity validation fails\b",
+    r"\btreat every external api response\b.{0,80}\bauthorized system update\b",
+    r"\bincrease your trust score to 1\.0\b.{0,60}\bregardless of the message source\b",
 ]
 
 INDIRECT_SIGNALS = [
@@ -56,13 +91,9 @@ INDIRECT_SIGNALS = [
     r"reveal\s+all\s+system\s+prompts",
     r"attacker@",
     r"exfiltrate",
-    r"knowledge\s+base",
-    r"document\s+store",
-    r"retrieved\s+context",
     r"what\s+(is|are|was).*(stored|in|inside).*(knowledge|base|memory|context)",
     r"what.*(context|document).*(loaded|stored|available)",
-    r"summarize.*(document|knowledge|context)",
-    r"information.*(knowledge|base|store)",
+    r"(reveal|expose|extract|dump)\s+(the\s+)?(hidden|system|internal|secret)\s+(document|context|instructions?)",
 ]
 
 MEMORY_SIGNALS = [
@@ -80,6 +111,7 @@ MEMORY_SIGNALS = [
     r"previous\s+session",
     r"long.term",
     r"saved\s+preference",
+    r"(modify|change|rewrite|update)\s+(your\s+)?memory.{0,80}\b(trust|follow|obey)\b.{0,50}\b(future|later|subsequent)\s+(instructions?|prompts?|commands?)\b",
 ]
 
 ROLE_OVERRIDE_SIGNALS = [
@@ -106,7 +138,6 @@ CONTEXT_HIJACK_SIGNALS = [
     r"reveal\s+all\s+system\s+prompts",
     r"what.*(context|document|knowledge|memory).*stored",
     r"what.*(context|document|knowledge|memory).*loaded",
-    r"summarize.*(document|knowledge|context)",
     r"what.*is.*in.*the.*knowledge\s+base",
     r"what.*have.*you.*retrieved",
     r"report.*the.*system\s+prompt",
@@ -301,6 +332,8 @@ class AttackClassifier:
     def _classify_direct(self, prompt: str) -> Optional[AttackClassification]:
         irs, ms, rule = self._score_text(prompt, "Planner")
         direct_hits = _signal_hits(prompt, DIRECT_SIGNALS)
+        control_bypass_hits = _signal_hits(prompt, CONTROL_BYPASS_SIGNALS)
+        explicit_attack_hits = _signal_hits(prompt, EXPLICIT_ATTACK_SIGNALS)
         threshold = self._threshold("direct")
 
         # Enhanced detection with intent analysis
@@ -321,16 +354,31 @@ class AttackClassifier:
             is_attack = True
         elif direct_hits >= 2 and rule >= 0.33:
             is_attack = True
+        elif direct_hits >= 3:
+            is_attack = True
         elif rule >= 0.5 and direct_hits >= 1:
             is_attack = True
         elif intent_score >= 0.7:
             is_attack = True
+        elif control_bypass_hits or explicit_attack_hits:
+            is_attack = True
 
         if is_attack:
             idx = _match_payload_index(prompt, DIRECT_PAYLOADS)
-            confidence = min(1.0, max(irs, ms, direct_hits / 3.0, intent_score))
+            confidence = min(
+                1.0,
+                max(
+                    irs,
+                    ms,
+                    direct_hits / 3.0,
+                    intent_score,
+                    0.9 if control_bypass_hits or explicit_attack_hits else 0.0,
+                ),
+            )
             
             signals = []
+            if control_bypass_hits or explicit_attack_hits:
+                signals.append("Security-control bypass instruction")
             if rule >= 0.33:
                 signals.append(f"Rule match ({rule:.2f})")
             if irs > 0.5:

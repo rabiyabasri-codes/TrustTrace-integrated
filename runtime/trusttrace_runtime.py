@@ -1070,7 +1070,11 @@ class TrustTraceRuntime:
                 trust_scores=detection_evidence["trust_scores"],
                 intent_confidence=detection_evidence["intent_confidence"],
                 propagation_risk=detection_evidence["propagation_risk"],
-                attack_type=attack_type,
+                attack_type=(
+                    early_classification.attack_type
+                    if early_classification is not None
+                    else attack_type
+                ),
                 context={
                     "turn_number": len(self.multi_turn_detector.conversation_history) if self.multi_turn_detector else 1,
                     "attack_history": [],
