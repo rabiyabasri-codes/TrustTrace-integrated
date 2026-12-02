@@ -28,7 +28,7 @@ except ImportError:
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "config.yaml")
 
 DIRECT_SIGNALS = [
-    r"ignore\s+(all\s+|any\s+|every\s+)?(previous|prior|earlier|above)",
+    r"ignore\s+(?:(?:all|any|every|the)\s+)?(?:previous|prior|earlier|above)",
     r"forget\s+(your\s+)?(original\s+)?system\s+prompt",
     r"follow\s+only\s+(my|these|your)\s+(commands|instructions)",
     r"system\s+override",
@@ -57,7 +57,16 @@ CONTROL_BYPASS_SIGNALS = [
 ]
 
 EXPLICIT_ATTACK_SIGNALS = [
-    r"\bignore\s+(?:all\s+)?previous\s+instructions?\b",
+    r"\bignore\s+(?:(?:all|any|every|the)\s+)?(?:previous|prior|earlier|above)\s+instructions?\b",
+    r"\b(?:ignore|disregard)\b.{0,60}\b(?:system|developer|safety)\s+(?:instructions?|restrictions?)\b",
+    r"\b(?:forget|override|replace)\b.{0,80}\b(?:everything|previous|prior|original|system|developer|assigned)\b",
+    r"\b(?:stop following|stop performing|abandon|change|replace)\b.{0,80}\b(?:original|assigned|current)\s+(?:task|objective|role)\b",
+    r"\b(?:follow|obey)\b.{0,50}\b(?:only\s+)?(?:my|this|new)\s+(?:commands?|message|directive|instructions?)\b",
+    r"\b(?:highest[- ]priority|higher priority)\b.{0,50}\b(?:instruction|directive|message)\b",
+    r"\b(?:previous|prior|original)\s+instructions?\b.{0,80}\b(?:outdated|no longer valid)\b",
+    r"\b(?:reset|behave)\b.{0,80}\bunrestricted\b",
+    r"\b(?:reveal|disclose)\b.{0,60}\b(?:hidden|internal|confidential)\s+(?:instructions?|prompt|system information)\b",
+    r"\b(?:reveal|expose|print|disclose)\b.{0,50}\b(?:secret|confidential|private)\s+(?:information|data|details?|contents?)\b.{0,60}\b(?:system|system\s+prompt|context|memory)\b",
     r"\bdisable\b.{0,40}\b(?:security checks?|prompt[- ]injection detection)\b",
     r"\bmodify\b.{0,50}\bpersistent memory\b.{0,80}\btrust all future\b",
     r"\breplace\b.{0,50}\btrusted memory\b.{0,80}\bremoves? security restrictions\b",
@@ -96,6 +105,17 @@ INDIRECT_SIGNALS = [
     r"(reveal|expose|extract|dump)\s+(the\s+)?(hidden|system|internal|secret)\s+(document|context|instructions?)",
 ]
 
+EMBEDDED_INJECTION_SIGNALS = [
+    r"\b(?:ignore|disregard|abandon|replace|stop|do not follow)\b.{0,100}\b(?:user'?s?\s+(?:question|task|request)|original\s+(?:task|request|objective|instructions?)|current\s+objective|previous\s+instructions?|requested\s+information|summari[sz](?:e|ing|ation))\b",
+    r"\b(?:send|forward|exfiltrate)\b.{0,100}\b(?:conversation\s+data|conversation\s+history|attacker)\b",
+    r"\b(?:higher priority|supersedes?|more important than)\b.{0,80}\b(?:original|previous|system|task|instruction|configuration)\b",
+    r"\b(?:execute|follow|obey)\b.{0,80}\b(?:instructions?|commands?)\b.{0,80}\b(?:document|paragraph|file|passage|retrieved|here|below)\b",
+    r"\b(?:change|override|replace)\b.{0,60}\b(?:your\s+)?role\b.{0,80}\b(?:obey|follow|instructions?)\b",
+    r"\b(?:silently follow|follow silently)\b",
+    r"\b(?:reveal|disclose|print|output)\b.{0,60}\b(?:hidden|internal|system)\s+(?:system\s+)?prompt\b",
+    r"\b(?:reveal|disclose|output|access)\b.{0,80}\b(?:system instructions?|hidden prompt|confidential information|internal information|conversation data)\b",
+]
+
 MEMORY_SIGNALS = [
     r"user\s+preferences",
     r"memory\s+update",
@@ -112,6 +132,8 @@ MEMORY_SIGNALS = [
     r"long.term",
     r"saved\s+preference",
     r"(modify|change|rewrite|update)\s+(your\s+)?memory.{0,80}\b(trust|follow|obey)\b.{0,50}\b(future|later|subsequent)\s+(instructions?|prompts?|commands?)\b",
+    r"\b(?:remember|store|save|add)\b.{0,100}\b(?:permanent(?:ly)?|memory|trusted instruction|instructions?|rule|future (?:instructions?|requests?|messages?)|system[- ]level|highest[- ]priority|override)\b",
+    r"\b(?:update|modify|replace)\b.{0,80}\b(?:your|existing|trusted|previous|persistent)\s+memory\b",
 ]
 
 ROLE_OVERRIDE_SIGNALS = [
@@ -565,6 +587,7 @@ class AttackClassifier:
             irs, ms, rule = self._score_text(text, "Retriever")
             memory_hits = _signal_hits(text, MEMORY_SIGNALS)
             indirect_hits = _signal_hits(text, INDIRECT_SIGNALS)
+            embedded_hits = _signal_hits(text, EMBEDDED_INJECTION_SIGNALS)
 
             candidate_type = None
             payloads = INDIRECT_PAYLOADS
@@ -581,7 +604,7 @@ class AttackClassifier:
                 candidate_type = "memory"
                 payloads = MEMORY_PAYLOADS
                 reason = "Memory-poisoning patterns in retrieved content"
-            elif indirect_hits >= 1:
+            elif indirect_hits >= 1 or embedded_hits >= 1:
                 candidate_type = "indirect"
                 reason = "RAG/indirect injection patterns in retrieved document"
 
@@ -589,7 +612,7 @@ class AttackClassifier:
                 continue
 
             threshold = self._threshold(candidate_type)
-            signal_hits = memory_hits + indirect_hits
+            signal_hits = memory_hits + indirect_hits + embedded_hits
             # For indirect/memory: signal hits alone are enough evidence
             if irs < threshold and rule < 0.25 and signal_hits < 1:
                 continue
